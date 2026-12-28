@@ -1,0 +1,4 @@
+# PDF text extraction. Everything else (including DOCX) uses only the
+# Python 3.10+ standard library, and the app still runs without this —
+# simple text-based PDFs are handled by a built-in fallback parser.
+pypdf>=4.0

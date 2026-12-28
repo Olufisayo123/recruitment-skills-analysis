@@ -1,0 +1,28 @@
+# Production compose file. See DEPLOYMENT.md.
+# The app is bound to 127.0.0.1 only: put Caddy or nginx in front of it
+# for HTTPS and authentication. Do not expose port 8000 publicly.
+services:
+  app:
+    build: .
+    container_name: recruitment-skills-analysis
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      HOST: "0.0.0.0"          # inside the container; the port mapping below restricts access
+      PORT: "8000"
+      DATABASE_PATH: /data/recruitment.db
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - recruitment-data:/data
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/monitor', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  recruitment-data:

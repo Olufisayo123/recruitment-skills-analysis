@@ -1,0 +1,273 @@
+"""HTTP API + static file server, using only the Python standard library."""
+from __future__ import annotations
+
+import base64
+import binascii
+import json
+import os
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from . import db
+from .analysis import analyse, score_items, summarise
+from .documents import ExtractionError, extract_text
+
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css",
+                 ".js": "text/javascript", ".svg": "image/svg+xml"}
+
+
+def report_markdown(analysis: dict) -> str:
+    lines = [
+        f"# Skills-gap report — {analysis['candidate_name']} for {analysis['role_title']}",
+        "",
+        f"**Match score:** {analysis['score']}/100  ",
+        f"**Summary:** {analysis['summary']}",
+        "",
+        f"**Strengths:** {', '.join(analysis['strengths']) or '—'}  ",
+        f"**Gaps / partial:** {', '.join(analysis['gaps']) or '—'}",
+        "",
+        "## Evidence matrix",
+        "",
+    ]
+    for item in analysis["items"]:
+        verdict = item["reviewer_verdict"] or item["verdict"]
+        lines += [
+            f"### {item['skill']} — {verdict} (confidence {item['confidence']:.0%})",
+            f"- Requirement: {item['requirement']}",
+            f"- Job description evidence: “{item['jd_evidence']}”" if item["jd_evidence"] else "- Job description evidence: —",
+            f"- CV evidence: “{item['cv_evidence']}”" if item["cv_evidence"] else "- CV evidence: not mentioned in the CV",
+            f"- Explanation: {item['explanation']}",
+        ]
+        if item["needs_review"]:
+            lines.append(f"- Human review: {item['review_status']}"
+                         + (f" — {item['reviewer_note']}" if item["reviewer_note"] else ""))
+        lines.append("")
+    lines += ["## Suggested interview probes", ""]
+    lines += [f"- {p}" for p in analysis["probes"]] or ["- None."]
+    lines += ["", "_Generated as decision support only. A human reviewer makes the final decision._"]
+    return "\n".join(lines)
+
+
+class Handler(BaseHTTPRequestHandler):
+    # -- helpers -----------------------------------------------------------
+    def send_json(self, payload, status=200):
+        body = json.dumps(payload).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def read_json(self) -> dict:
+        length = int(self.headers.get("Content-Length") or 0)
+        if not length:
+            return {}
+        return json.loads(self.rfile.read(length) or b"{}")
+
+    def log_message(self, fmt, *args):  # keep the console quiet
+        pass
+
+    # -- routing -----------------------------------------------------------
+    def do_GET(self):
+        path = urlparse(self.path).path
+        conn = db.connect()
+        try:
+            if path == "/api/roles":
+                return self.send_json(db.rows(conn.execute("SELECT * FROM roles ORDER BY id DESC")))
+            if path == "/api/candidates":
+                return self.send_json(db.rows(conn.execute("SELECT * FROM candidates ORDER BY id DESC")))
+            if path == "/api/analyses":
+                return self.send_json(db.rows(conn.execute(
+                    """SELECT a.id, a.score, a.summary, a.created_at,
+                              r.title AS role_title, c.name AS candidate_name
+                       FROM analyses a JOIN roles r ON r.id = a.role_id
+                       JOIN candidates c ON c.id = a.candidate_id
+                       ORDER BY a.id DESC""")))
+            if path == "/api/review-queue":
+                return self.send_json(db.rows(conn.execute(
+                    """SELECT i.*, r.title AS role_title, c.name AS candidate_name
+                       FROM analysis_items i
+                       JOIN analyses a ON a.id = i.analysis_id
+                       JOIN roles r ON r.id = a.role_id
+                       JOIN candidates c ON c.id = a.candidate_id
+                       WHERE i.needs_review = 1 AND i.review_status = 'pending'
+                       ORDER BY i.confidence ASC""")))
+            if path == "/api/monitor":
+                return self.send_json(db.monitor_stats(conn))
+            if path.startswith("/api/analyses/"):
+                tail = path.removeprefix("/api/analyses/")
+                if tail.endswith("/report.md"):
+                    analysis = db.get_analysis(conn, int(tail.removesuffix("/report.md")))
+                    if not analysis:
+                        return self.send_json({"error": "not found"}, 404)
+                    body = report_markdown(analysis).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/markdown; charset=utf-8")
+                    self.send_header("Content-Disposition",
+                                     f'attachment; filename="skills-gap-report-{analysis["id"]}.md"')
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                    return
+                analysis = db.get_analysis(conn, int(tail))
+                return self.send_json(analysis or {"error": "not found"},
+                                      200 if analysis else 404)
+            return self.serve_static(path)
+        except (ValueError, json.JSONDecodeError) as exc:
+            return self.send_json({"error": str(exc)}, 400)
+        finally:
+            conn.close()
+
+    def do_POST(self):
+        path = urlparse(self.path).path
+        conn = db.connect()
+        try:
+            body = self.read_json()
+            if path == "/api/extract":
+                # Upload a PDF/DOCX/TXT/MD file (base64) and get its text back
+                # for review before it is saved as a role or candidate.
+                filename = str(body.get("filename", ""))
+                encoded = str(body.get("content_base64", ""))
+                if not filename or not encoded:
+                    return self.send_json(
+                        {"error": "filename and content_base64 are required"}, 400)
+                try:
+                    data = base64.b64decode(encoded, validate=True)
+                except (binascii.Error, ValueError):
+                    return self.send_json({"error": "content_base64 is not valid base64"}, 400)
+                try:
+                    text = extract_text(filename, data)
+                except ExtractionError as exc:
+                    return self.send_json({"error": str(exc)}, 422)
+                return self.send_json({"filename": filename, "text": text,
+                                       "characters": len(text)})
+
+            if path == "/api/roles":
+                title, description = body.get("title", "").strip(), body.get("description", "").strip()
+                if not title or not description:
+                    return self.send_json({"error": "title and description are required"}, 400)
+                cur = conn.execute(
+                    "INSERT INTO roles (title, description, created_at) VALUES (?, ?, ?)",
+                    (title, description, db.now()))
+                conn.commit()
+                return self.send_json({"id": cur.lastrowid}, 201)
+
+            if path == "/api/candidates":
+                name, cv_text = body.get("name", "").strip(), body.get("cv_text", "").strip()
+                if not name or not cv_text:
+                    return self.send_json({"error": "name and cv_text are required"}, 400)
+                cur = conn.execute(
+                    "INSERT INTO candidates (name, cv_text, created_at) VALUES (?, ?, ?)",
+                    (name, cv_text, db.now()))
+                conn.commit()
+                return self.send_json({"id": cur.lastrowid}, 201)
+
+            if path == "/api/analyses":
+                role = conn.execute("SELECT * FROM roles WHERE id = ?",
+                                    (body.get("role_id"),)).fetchone()
+                candidate = conn.execute("SELECT * FROM candidates WHERE id = ?",
+                                         (body.get("candidate_id"),)).fetchone()
+                if not role or not candidate:
+                    return self.send_json({"error": "role_id and candidate_id must exist"}, 400)
+
+                started = time.perf_counter()
+                result = analyse(role["description"], candidate["cv_text"])
+                duration_ms = round((time.perf_counter() - started) * 1000)
+                items = result["items"]
+                summary = summarise(items)
+
+                cur = conn.execute(
+                    """INSERT INTO analyses (role_id, candidate_id, score, summary,
+                       strengths, gaps, probes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (role["id"], candidate["id"], score_items(items), summary["summary"],
+                     json.dumps(summary["strengths"]), json.dumps(summary["gaps"]),
+                     json.dumps(summary["probes"]), db.now()))
+                analysis_id = cur.lastrowid
+                conn.executemany(
+                    """INSERT INTO analysis_items (analysis_id, skill, category, requirement,
+                       verdict, confidence, jd_evidence, cv_evidence, explanation, needs_review)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    [(analysis_id, i["skill"], i["category"], i["requirement"], i["verdict"],
+                      i["confidence"], i["jd_evidence"], i["cv_evidence"], i["explanation"],
+                      1 if i["needs_review"] else 0) for i in items])
+                mean_confidence = sum(i["confidence"] for i in items) / len(items) if items else 0
+                conn.execute(
+                    """INSERT INTO ai_runs (analysis_id, engine, model, duration_ms,
+                       mean_confidence, input_chars, output_chars, estimated_tokens,
+                       estimated_cost_usd, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (analysis_id, result["engine"], result["model"], duration_ms,
+                     mean_confidence, result["input_chars"], result["output_chars"],
+                     result["estimated_tokens"], result["estimated_cost_usd"], db.now()))
+                conn.commit()
+                return self.send_json(db.get_analysis(conn, analysis_id), 201)
+
+            if path.startswith("/api/items/") and path.endswith("/review"):
+                item_id = int(path.removeprefix("/api/items/").removesuffix("/review"))
+                decision = body.get("decision")
+                if decision not in ("confirm", "override"):
+                    return self.send_json({"error": "decision must be confirm or override"}, 400)
+                verdict = body.get("verdict")
+                if decision == "override" and verdict not in ("met", "partial", "gap", "uncertain"):
+                    return self.send_json({"error": "override needs a valid verdict"}, 400)
+                conn.execute(
+                    """UPDATE analysis_items SET review_status = ?, reviewer_verdict = ?,
+                       reviewer_note = ? WHERE id = ?""",
+                    ("confirmed" if decision == "confirm" else "overridden",
+                     verdict if decision == "override" else None,
+                     body.get("note", "").strip() or None, item_id))
+                conn.commit()
+                return self.send_json({"ok": True})
+
+            return self.send_json({"error": "not found"}, 404)
+        except (ValueError, json.JSONDecodeError) as exc:
+            return self.send_json({"error": str(exc)}, 400)
+        finally:
+            conn.close()
+
+    def do_DELETE(self):
+        path = urlparse(self.path).path
+        conn = db.connect()
+        try:
+            for prefix, table in (("/api/roles/", "roles"),
+                                  ("/api/candidates/", "candidates"),
+                                  ("/api/analyses/", "analyses")):
+                if path.startswith(prefix):
+                    conn.execute(f"DELETE FROM {table} WHERE id = ?",
+                                 (int(path.removeprefix(prefix)),))
+                    conn.commit()
+                    return self.send_json({"ok": True})
+            return self.send_json({"error": "not found"}, 404)
+        except ValueError as exc:
+            return self.send_json({"error": str(exc)}, 400)
+        finally:
+            conn.close()
+
+    def serve_static(self, path: str):
+        relative = "index.html" if path in ("/", "") else path.lstrip("/")
+        file_path = (STATIC_DIR / relative).resolve()
+        if STATIC_DIR.resolve() not in file_path.parents or not file_path.is_file():
+            return self.send_json({"error": "not found"}, 404)
+        body = file_path.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Type", CONTENT_TYPES.get(file_path.suffix, "application/octet-stream"))
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+
+def main():
+    # HOST=127.0.0.1 is recommended on a server, so only the reverse proxy
+    # (which provides HTTPS and authentication) can reach the app.
+    host = os.environ.get("HOST", "0.0.0.0")
+    port = int(os.environ.get("PORT", "8000"))
+    db.connect().close()  # create schema up front
+    server = ThreadingHTTPServer((host, port), Handler)
+    print(f"Recruitment Skills Analysis running at http://{host}:{port}")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

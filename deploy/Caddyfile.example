@@ -1,0 +1,18 @@
+# Caddy reverse proxy with automatic HTTPS and password protection.
+# 1. Replace recruitment.example.com with your domain (DNS must point here).
+# 2. Generate a password hash:  caddy hash-password
+# 3. Replace the hash below, then copy this file to /etc/caddy/Caddyfile
+#    and run:  sudo systemctl reload caddy
+recruitment.example.com {
+	# The app has no built-in accounts, so this login protects candidate CVs.
+	basic_auth {
+		recruitment $2a$14$REPLACE_WITH_OUTPUT_OF_caddy_hash-password
+	}
+
+	# CV uploads are base64-encoded JSON, so allow a little over the 10 MB file limit.
+	request_body {
+		max_size 15MB
+	}
+
+	reverse_proxy 127.0.0.1:8000
+}

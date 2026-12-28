@@ -1,0 +1,27 @@
+# systemd unit for running without Docker. See DEPLOYMENT.md (Option C).
+# Copy to /etc/systemd/system/recruitment-skills-analysis.service, then:
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now recruitment-skills-analysis
+[Unit]
+Description=Recruitment Skills Analysis
+After=network.target
+
+[Service]
+Type=simple
+User=recruitment
+Group=recruitment
+WorkingDirectory=/opt/recruitment-skills-analysis
+EnvironmentFile=/etc/recruitment-skills-analysis.env
+ExecStart=/opt/recruitment-skills-analysis/.venv/bin/python app.py
+Restart=on-failure
+RestartSec=5
+
+# Hardening: the app only needs to write its database directory.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/recruitment-skills-analysis
+
+[Install]
+WantedBy=multi-user.target

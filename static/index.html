@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Recruitment Skills Analysis</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header>
+    <h1>Recruitment Skills Analysis</h1>
+    <p>Evidence-based skills-gap reports for talent assessment. Decision support only — a human makes the final call.</p>
+  </header>
+
+  <nav id="tabs">
+    <button data-tab="roles" class="active">Roles</button>
+    <button data-tab="candidates">Candidates</button>
+    <button data-tab="analyse">Analyse &amp; Reports</button>
+    <button data-tab="review">Review Queue <span id="review-badge"></span></button>
+    <button data-tab="monitor">AI Monitor</button>
+  </nav>
+
+  <main>
+    <section id="tab-roles" class="tab active">
+      <form id="role-form">
+        <h2>Add a role</h2>
+        <input name="title" placeholder="Job title" required>
+        <textarea name="description" rows="10" placeholder="Paste the job description…" required></textarea>
+        <label>…or upload a PDF, DOCX, TXT or Markdown file <input type="file" accept=".pdf,.docx,.txt,.md" data-fill="description"></label>
+        <p class="small" data-upload-status></p>
+        <button type="submit">Save role</button>
+      </form>
+      <div id="roles-list"></div>
+    </section>
+
+    <section id="tab-candidates" class="tab">
+      <form id="candidate-form">
+        <h2>Add a candidate</h2>
+        <input name="name" placeholder="Candidate name" required>
+        <textarea name="cv_text" rows="10" placeholder="Paste the candidate CV…" required></textarea>
+        <label>…or upload a PDF, DOCX, TXT or Markdown CV <input type="file" accept=".pdf,.docx,.txt,.md" data-fill="cv_text"></label>
+        <p class="small" data-upload-status></p>
+        <button type="submit">Save candidate</button>
+      </form>
+      <div id="candidates-list"></div>
+    </section>
+
+    <section id="tab-analyse" class="tab">
+      <form id="analyse-form">
+        <h2>Run an analysis</h2>
+        <select name="role_id" id="role-select" required></select>
+        <select name="candidate_id" id="candidate-select" required></select>
+        <button type="submit">Analyse candidate against role</button>
+        <p id="analyse-status" role="status"></p>
+      </form>
+      <div id="report"></div>
+      <h2>Previous reports</h2>
+      <div id="analyses-list"></div>
+    </section>
+
+    <section id="tab-review" class="tab">
+      <h2>Uncertain results needing human review</h2>
+      <div id="review-list"></div>
+    </section>
+
+    <section id="tab-monitor" class="tab">
+      <h2>AI monitor</h2>
+      <div id="monitor-cards" class="cards"></div>
+      <div id="monitor-runs"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
