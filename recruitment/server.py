@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from . import db
+from . import __version__, db
 from .analysis import analyse, score_items, summarise
 from .documents import ExtractionError, extract_text
 
@@ -75,6 +75,9 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         conn = db.connect()
         try:
+            if path == "/api/version":
+                return self.send_json({"name": "recruitment-skills-analysis",
+                                       "version": __version__})
             if path == "/api/roles":
                 return self.send_json(db.rows(conn.execute("SELECT * FROM roles ORDER BY id DESC")))
             if path == "/api/candidates":
@@ -265,7 +268,7 @@ def main():
     port = int(os.environ.get("PORT", "8000"))
     db.connect().close()  # create schema up front
     server = ThreadingHTTPServer((host, port), Handler)
-    print(f"Recruitment Skills Analysis running at http://{host}:{port}")
+    print(f"Recruitment Skills Analysis v{__version__} running at http://{host}:{port}")
     server.serve_forever()
 
 

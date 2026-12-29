@@ -1,5 +1,7 @@
 # Recruitment Skills Analysis
 
+**Version 1.1.0** — see [CHANGELOG.md](CHANGELOG.md) for release notes.
+
 A system that helps recruitment teams analyse job requirements and candidate
 skills — built for talent-assessment workflows of the kind SHL specialises in:
 evidence-based people decisions, with a human always making the final call.
@@ -21,6 +23,10 @@ evidence-based people decisions, with a human always making the final call.
   cannot be verified downgrades the verdict to `uncertain`.
 - **Flags uncertain results for human review** — uncertain or low-confidence
   verdicts go to a review queue where a reviewer confirms or overrides them.
+- **Shows its working** — saving scrolls to the new record with a
+  “Saved ✓” badge (errors appear beside the form and your text is kept as a
+  draft), and analysis shows a live elapsed-time banner, blocks duplicate
+  submissions, and opens the finished report.
 - **Monitors AI accuracy, cost, and response times** — the AI Monitor shows
   run volume, average response time, mean confidence, estimated tokens and
   cost, and reviewer-agreement rate as the accuracy measure.
@@ -105,6 +111,7 @@ Dockerfile  docker-compose.yml  DEPLOYMENT.md  deploy/  .env.example  requiremen
 
 | Method | Path | Purpose |
 |---|---|---|
+| GET | `/api/version` | App name and version (e.g. `1.1.0`) |
 | POST | `/api/extract` | Upload `{filename, content_base64}` (PDF/DOCX/TXT/MD), returns extracted text |
 | GET / POST | `/api/roles` | List / add roles (job descriptions) |
 | DELETE | `/api/roles/:id` | Delete a role |

@@ -58,8 +58,11 @@ document.querySelectorAll("input[type=file][data-fill]").forEach((input) => {
   });
 });
 
+let lastSaved = null; // {kind, id} of the record saved most recently
+
 function listCard(title, meta, id, kind) {
-  return `<div class="card"><strong>${esc(title)}</strong>
+  const saved = lastSaved && lastSaved.kind === kind && lastSaved.id === id;
+  return `<div class="card${saved ? " saved" : ""}" data-card="${kind}-${id}"><strong>${esc(title)}</strong>${saved ? '<span class="saved-badge">Saved \u2713</span>' : ""}
     <div class="small">${esc(meta)}</div>
     <p><button class="btn secondary" data-delete="${kind}/${id}">Delete</button></p></div>`;
 }
@@ -75,8 +78,11 @@ async function refresh() {
   $("#candidates-list").innerHTML = candidates.map((c) =>
     listCard(c.name, c.cv_text.slice(0, 160) + "…", c.id, "candidates")).join("") || "<p class='small'>No candidates yet.</p>";
 
+  const prevRole = $("#role-select").value, prevCandidate = $("#candidate-select").value;
   $("#role-select").innerHTML = roles.map((r) => `<option value="${r.id}">${esc(r.title)}</option>`).join("");
   $("#candidate-select").innerHTML = candidates.map((c) => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
+  if (roles.some((r) => String(r.id) === prevRole)) $("#role-select").value = prevRole;
+  if (candidates.some((c) => String(c.id) === prevCandidate)) $("#candidate-select").value = prevCandidate;
 
   $("#analyses-list").innerHTML = analyses.map((a) =>
     `<div class="card"><strong>${esc(a.candidate_name)}</strong> for ${esc(a.role_title)}
@@ -150,29 +156,86 @@ function renderReport(a) {
       <ul>${a.probes.map((p) => `<li>${esc(p)}</li>`).join("") || "<li>None.</li>"}</ul></div>`;
 }
 
+/* Unsaved form text is kept as a local draft, so switching tabs or
+   reloading never loses a pasted job description or CV. */
+function wireDraft(form) {
+  const key = `rsa-draft-${form.id}`;
+  try {
+    const draft = JSON.parse(localStorage.getItem(key) || "null");
+    if (draft) for (const [name, value] of Object.entries(draft)) {
+      if (form.elements[name]) form.elements[name].value = value;
+    }
+  } catch { /* drafts are best-effort */ }
+  form.addEventListener("input", () => {
+    try { localStorage.setItem(key, JSON.stringify(Object.fromEntries(new FormData(form)))); } catch {}
+  });
+  return () => { try { localStorage.removeItem(key); } catch {} };
+}
+
+async function saveRecord(form, kind, label, clearDraft) {
+  const status = form.querySelector("[data-save-status]");
+  const button = form.querySelector('button[type="submit"]');
+  const original = button.textContent;
+  button.disabled = true; button.textContent = "Saving\u2026";
+  if (status) { status.textContent = ""; status.className = "form-status"; }
+  try {
+    const created = await api(`/api/${kind}`, { method: "POST",
+      body: Object.fromEntries(new FormData(form)) });
+    lastSaved = { kind, id: created.id };
+    form.reset(); clearDraft();
+    await refresh();
+    if (status) { status.textContent = `${label} saved \u2713`; status.className = "form-status success"; }
+    const card = document.querySelector(`[data-card="${kind}-${created.id}"]`);
+    if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+  } catch (err) {
+    // Keep the form text (and its draft) so nothing typed is lost.
+    if (status) { status.textContent = `Could not save: ${err.message}`; status.className = "form-status error"; }
+  } finally {
+    button.disabled = false; button.textContent = original;
+  }
+}
+
 /* Forms + actions (event delegation for dynamically rendered buttons) */
-$("#role-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  await api("/api/roles", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
-  e.target.reset(); refresh();
-});
-$("#candidate-form").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  await api("/api/candidates", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
-  e.target.reset(); refresh();
-});
+for (const [formId, kind, label] of [["role-form", "roles", "Role"],
+                                     ["candidate-form", "candidates", "Candidate"]]) {
+  const form = document.getElementById(formId);
+  const clearDraft = wireDraft(form);
+  form.addEventListener("submit", (e) => { e.preventDefault(); saveRecord(form, kind, label, clearDraft); });
+}
+let analysing = false;
 $("#analyse-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const status = $("#analyse-status");
-  status.textContent = "Analysing…";
+  if (analysing) return; // one run at a time; a second click changes nothing
+  analysing = true;
+  const status = $("#analyse-status"), banner = $("#analyse-banner");
+  const button = e.target.querySelector('button[type="submit"]');
+  const original = button.textContent, started = Date.now();
+  button.disabled = true; button.textContent = "Analysing\u2026";
+  const tick = () => {
+    const secs = Math.round((Date.now() - started) / 1000);
+    banner.hidden = false;
+    banner.textContent = `Analysing\u2026 ${secs}s elapsed. Long CVs can take a minute or more \u2014 you can switch tabs, this banner stays visible.`;
+    status.textContent = `Analysing\u2026 ${secs}s elapsed`;
+  };
+  tick();
+  const timer = setInterval(tick, 1000);
   try {
     const body = Object.fromEntries(new FormData(e.target));
     const analysis = await api("/api/analyses", { method: "POST", body: {
       role_id: Number(body.role_id), candidate_id: Number(body.candidate_id) } });
     renderReport(analysis);
-    status.textContent = "Done.";
-    refresh();
-  } catch (err) { status.textContent = err.message; }
+    await refresh();
+    const secs = Math.round((Date.now() - started) / 1000);
+    status.textContent = `Analysis complete \u2713 (${secs}s)`;
+    $("#report").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) {
+    status.textContent = `Analysis failed: ${err.message}`;
+  } finally {
+    clearInterval(timer);
+    banner.hidden = true;
+    button.disabled = false; button.textContent = original;
+    analysing = false;
+  }
 });
 document.addEventListener("click", async (e) => {
   const del = e.target.dataset.delete, report = e.target.dataset.report;

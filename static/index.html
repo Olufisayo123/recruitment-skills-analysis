@@ -10,6 +10,7 @@
   <header>
     <h1>Recruitment Skills Analysis</h1>
     <p>Evidence-based skills-gap reports for talent assessment. Decision support only — a human makes the final call.</p>
+    <p class="small">Version 1.1.0</p>
   </header>
 
   <nav id="tabs">
@@ -20,6 +21,8 @@
     <button data-tab="monitor">AI Monitor</button>
   </nav>
 
+  <div id="analyse-banner" role="status" hidden></div>
+
   <main>
     <section id="tab-roles" class="tab active">
       <form id="role-form">
@@ -29,6 +32,7 @@
         <label>…or upload a PDF, DOCX, TXT or Markdown file <input type="file" accept=".pdf,.docx,.txt,.md" data-fill="description"></label>
         <p class="small" data-upload-status></p>
         <button type="submit">Save role</button>
+        <p class="form-status" data-save-status role="status"></p>
       </form>
       <div id="roles-list"></div>
     </section>
@@ -41,6 +45,7 @@
         <label>…or upload a PDF, DOCX, TXT or Markdown CV <input type="file" accept=".pdf,.docx,.txt,.md" data-fill="cv_text"></label>
         <p class="small" data-upload-status></p>
         <button type="submit">Save candidate</button>
+        <p class="form-status" data-save-status role="status"></p>
       </form>
       <div id="candidates-list"></div>
     </section>
