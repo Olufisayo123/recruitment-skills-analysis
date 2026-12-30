@@ -13,6 +13,8 @@ from urllib.parse import urlparse
 from . import __version__, db
 from .analysis import analyse, score_items, summarise
 from .documents import ExtractionError, extract_text
+from .observability import Tracer, alert_thresholds, error_alert, evaluate_alerts, send_webhook
+from .skills import quote_is_verbatim
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 CONTENT_TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css",
@@ -99,7 +101,16 @@ class Handler(BaseHTTPRequestHandler):
                        WHERE i.needs_review = 1 AND i.review_status = 'pending'
                        ORDER BY i.confidence ASC""")))
             if path == "/api/monitor":
-                return self.send_json(db.monitor_stats(conn))
+                stats = db.monitor_stats(conn)
+                stats["alert_thresholds"] = alert_thresholds()
+                return self.send_json(stats)
+            if path == "/api/alerts":
+                return self.send_json(db.rows(conn.execute(
+                    "SELECT * FROM alerts ORDER BY id DESC LIMIT 100")))
+            if path.startswith("/api/traces/"):
+                trace = db.get_trace(conn, path.removeprefix("/api/traces/"))
+                return self.send_json(trace or {"error": "not found"},
+                                      200 if trace else 404)
             if path.startswith("/api/analyses/"):
                 tail = path.removeprefix("/api/analyses/")
                 if tail.endswith("/report.md"):
@@ -176,36 +187,101 @@ class Handler(BaseHTTPRequestHandler):
                 if not role or not candidate:
                     return self.send_json({"error": "role_id and candidate_id must exist"}, 400)
 
-                started = time.perf_counter()
-                result = analyse(role["description"], candidate["cv_text"])
-                duration_ms = round((time.perf_counter() - started) * 1000)
-                items = result["items"]
-                summary = summarise(items)
+                tracer = Tracer()
+                try:
+                    with tracer.span("analysis.request",
+                                     role_id=role["id"], candidate_id=candidate["id"]) as root:
+                        with tracer.span("engine.analyse") as engine_span:
+                            result = analyse(role["description"], candidate["cv_text"])
+                            engine_span.set(engine=result["engine"], model=result["model"],
+                                            input_chars=result["input_chars"],
+                                            output_chars=result["output_chars"],
+                                            estimated_tokens=result["estimated_tokens"],
+                                            estimated_cost_usd=result["estimated_cost_usd"])
+                        items = result["items"]
+                        summary = summarise(items)
 
-                cur = conn.execute(
-                    """INSERT INTO analyses (role_id, candidate_id, score, summary,
-                       strengths, gaps, probes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (role["id"], candidate["id"], score_items(items), summary["summary"],
-                     json.dumps(summary["strengths"]), json.dumps(summary["gaps"]),
-                     json.dumps(summary["probes"]), db.now()))
-                analysis_id = cur.lastrowid
-                conn.executemany(
-                    """INSERT INTO analysis_items (analysis_id, skill, category, requirement,
-                       verdict, confidence, jd_evidence, cv_evidence, explanation, needs_review)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    [(analysis_id, i["skill"], i["category"], i["requirement"], i["verdict"],
-                      i["confidence"], i["jd_evidence"], i["cv_evidence"], i["explanation"],
-                      1 if i["needs_review"] else 0) for i in items])
-                mean_confidence = sum(i["confidence"] for i in items) / len(items) if items else 0
-                conn.execute(
-                    """INSERT INTO ai_runs (analysis_id, engine, model, duration_ms,
-                       mean_confidence, input_chars, output_chars, estimated_tokens,
-                       estimated_cost_usd, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-                    (analysis_id, result["engine"], result["model"], duration_ms,
-                     mean_confidence, result["input_chars"], result["output_chars"],
-                     result["estimated_tokens"], result["estimated_cost_usd"], db.now()))
-                conn.commit()
-                return self.send_json(db.get_analysis(conn, analysis_id), 201)
+                        with tracer.span("evidence.verify") as quality_span:
+                            quotes = [(i["jd_evidence"], role["description"]) for i in items if i["jd_evidence"]]
+                            quotes += [(i["cv_evidence"], candidate["cv_text"]) for i in items if i["cv_evidence"]]
+                            verified = sum(1 for q, src in quotes if quote_is_verbatim(q, src))
+                            quote_rate = verified / len(quotes) if quotes else 1.0
+                            unsupported = sum(
+                                1 for i in items if i["verdict"] in ("met", "partial")
+                                and not (i["cv_evidence"] and quote_is_verbatim(i["cv_evidence"], candidate["cv_text"])))
+                            mean_confidence = (sum(i["confidence"] for i in items) / len(items)
+                                               if items else 0)
+                            review_rate = (sum(1 for i in items if i["needs_review"]) / len(items)
+                                           if items else 0)
+                            verdict_counts = {v: sum(1 for i in items if i["verdict"] == v)
+                                              for v in ("met", "partial", "gap", "uncertain")}
+                            quality_span.set(items=len(items), verdicts=verdict_counts,
+                                             mean_confidence=round(mean_confidence, 4),
+                                             review_rate=round(review_rate, 4),
+                                             quotes_checked=len(quotes),
+                                             quote_verification_rate=round(quote_rate, 4),
+                                             unsupported_claims=unsupported)
+
+                        with tracer.span("persistence.write"):
+                            cur = conn.execute(
+                                """INSERT INTO analyses (role_id, candidate_id, score, summary,
+                                   strengths, gaps, probes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                                (role["id"], candidate["id"], score_items(items), summary["summary"],
+                                 json.dumps(summary["strengths"]), json.dumps(summary["gaps"]),
+                                 json.dumps(summary["probes"]), db.now()))
+                            analysis_id = cur.lastrowid
+                            conn.executemany(
+                                """INSERT INTO analysis_items (analysis_id, skill, category, requirement,
+                                   verdict, confidence, jd_evidence, cv_evidence, explanation, needs_review)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                [(analysis_id, i["skill"], i["category"], i["requirement"], i["verdict"],
+                                  i["confidence"], i["jd_evidence"], i["cv_evidence"], i["explanation"],
+                                  1 if i["needs_review"] else 0) for i in items])
+                            engine_ms = next(sp.duration_ms for sp in tracer.spans
+                                             if sp.name == "engine.analyse")
+                            conn.execute(
+                                """INSERT INTO ai_runs (analysis_id, engine, model, duration_ms,
+                                   mean_confidence, input_chars, output_chars, estimated_tokens,
+                                   estimated_cost_usd, created_at, trace_id)
+                                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                (analysis_id, result["engine"], result["model"], round(engine_ms),
+                                 mean_confidence, result["input_chars"], result["output_chars"],
+                                 result["estimated_tokens"], result["estimated_cost_usd"],
+                                 db.now(), tracer.trace_id))
+                        root.set(analysis_id=analysis_id, engine=result["engine"],
+                                 score=score_items(items))
+                    # Root span is finished; evaluate alerts on the full trace.
+                    alerts = evaluate_alerts({
+                        "duration_ms": tracer.root.duration_ms,
+                        "mean_confidence": mean_confidence,
+                        "estimated_cost_usd": result["estimated_cost_usd"],
+                        "review_rate": review_rate,
+                        "quote_verification_rate": quote_rate,
+                        "unsupported_claims": unsupported,
+                        "engine": result["engine"],
+                    })
+                    db.save_trace(conn, tracer, analysis_id)
+                    db.save_alerts(conn, alerts, tracer.trace_id, analysis_id)
+                    conn.commit()
+                except Exception as exc:  # trace + alert the failure, then report it
+                    conn.rollback()
+                    alerts = [error_alert(exc)]
+                    try:
+                        db.save_trace(conn, tracer, None)
+                        db.save_alerts(conn, alerts, tracer.trace_id, None)
+                        conn.commit()
+                    except Exception:
+                        conn.rollback()
+                    tracer.emit_log()
+                    send_webhook(alerts, tracer.trace_id, None)
+                    return self.send_json(
+                        {"error": "analysis failed", "trace_id": tracer.trace_id}, 502)
+                tracer.emit_log()
+                send_webhook(alerts, tracer.trace_id, analysis_id)
+                analysis = db.get_analysis(conn, analysis_id)
+                analysis["trace_id"] = tracer.trace_id
+                analysis["alerts"] = alerts
+                return self.send_json(analysis, 201)
 
             if path.startswith("/api/items/") and path.endswith("/review"):
                 item_id = int(path.removeprefix("/api/items/").removesuffix("/review"))

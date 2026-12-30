@@ -1,6 +1,6 @@
 # Recruitment Skills Analysis
 
-**Version 1.1.0** — see [CHANGELOG.md](CHANGELOG.md) for release notes.
+**Version 1.3.0** — see [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 A system that helps recruitment teams analyse job requirements and candidate
 skills — built for talent-assessment workflows of the kind SHL specialises in:
@@ -30,6 +30,13 @@ evidence-based people decisions, with a human always making the final call.
 - **Monitors AI accuracy, cost, and response times** — the AI Monitor shows
   run volume, average response time, mean confidence, estimated tokens and
   cost, and reviewer-agreement rate as the accuracy measure.
+- **Traces every run and alerts on degradation** — timed spans with quality
+  metrics, critical alerts for unverified quotes/unsupported claims/errors,
+  warnings for LLM fallback, slow or costly runs, optional webhook. See
+  [OBSERVABILITY.md](OBSERVABILITY.md).
+- **Ships behind an AI eval gate** — 24 labelled synthetic cases score verdict
+  accuracy, gap recall, quote verification and unsupported claims in CI;
+  a missed pass mark blocks the release. See [EVALS.md](EVALS.md).
 
 The system is decision support only. It never auto-rejects a candidate, and it
 judges only documented skills — never inferred personal characteristics.
@@ -84,6 +91,18 @@ configs are in `docker-compose.yml` and the `deploy/` folder. The app has no
 built-in accounts and stores candidate CVs, so never expose it directly to
 the internet.
 
+## AI evals
+
+```bash
+python3 scripts/run_evals.py            # local engine, CI-safe
+python3 scripts/run_evals.py --engine llm   # needs LLM_API_KEY
+```
+
+24 labelled synthetic cases (82 requirements) with pass marks for accuracy,
+gap recall, quote verification and unsupported claims. GitHub Actions runs
+them on every push and pull request. See [EVALS.md](EVALS.md) for metrics,
+the failures the first run caught, and honest limitations.
+
 ## Tests
 
 ```bash
@@ -111,7 +130,7 @@ Dockerfile  docker-compose.yml  DEPLOYMENT.md  deploy/  .env.example  requiremen
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/version` | App name and version (e.g. `1.1.0`) |
+| GET | `/api/version` | App name and version (e.g. `1.3.0`) |
 | POST | `/api/extract` | Upload `{filename, content_base64}` (PDF/DOCX/TXT/MD), returns extracted text |
 | GET / POST | `/api/roles` | List / add roles (job descriptions) |
 | DELETE | `/api/roles/:id` | Delete a role |

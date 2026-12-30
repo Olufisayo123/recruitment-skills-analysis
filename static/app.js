@@ -113,6 +113,10 @@ async function refresh() {
   $("#monitor-cards").innerHTML = [
     ["Analysis runs", monitor.runs],
     ["Avg response time", `${Math.round(monitor.avg_duration_ms)} ms`],
+    ["p95 response time", `${Math.round(monitor.p95_duration_ms || 0)} ms`],
+    ["LLM fallback runs", monitor.fallback_runs || 0],
+    ["Alerts (critical / warning)",
+      `${(monitor.alert_counts || {}).critical || 0} / ${(monitor.alert_counts || {}).warning || 0}`],
     ["Avg confidence", pct(monitor.avg_confidence)],
     ["Reviewer agreement (accuracy)", pct(monitor.reviewer_agreement)],
     ["Pending reviews", monitor.pending_review_items],
@@ -121,13 +125,20 @@ async function refresh() {
     ["Characters processed", monitor.total_input_chars],
   ].map(([label, value]) => `<div class="card"><div class="value">${esc(value)}</div><div class="small">${esc(label)}</div></div>`).join("");
 
+  $("#monitor-alerts").innerHTML = (monitor.recent_alerts || []).length ? `
+    <h3>Recent alerts</h3>${monitor.recent_alerts.map((a) => `
+      <div class="card"><strong>${esc(a.severity)}</strong> · ${esc(a.rule)}
+      <div>${esc(a.message)}</div>
+      <div class="small">${esc(a.created_at)}${a.trace_id ? ` · trace ${esc(a.trace_id.slice(0, 12))}…` : ""}</div></div>`).join("")}` : "";
+
   $("#monitor-runs").innerHTML = monitor.recent_runs.length ? `
     <h3>Recent runs</h3><table><thead><tr>
-      <th>When</th><th>Engine</th><th>Model</th><th>Time</th><th>Confidence</th><th>Tokens</th><th>Est. cost</th>
+      <th>When</th><th>Engine</th><th>Model</th><th>Time</th><th>Confidence</th><th>Tokens</th><th>Est. cost</th><th>Trace</th>
     </tr></thead><tbody>${monitor.recent_runs.map((r) => `<tr>
       <td>${esc(r.created_at)}</td><td>${esc(r.engine)}</td><td>${esc(r.model)}</td>
       <td>${r.duration_ms} ms</td><td>${pct(r.mean_confidence)}</td>
-      <td>${r.estimated_tokens}</td><td>$${Number(r.estimated_cost_usd).toFixed(4)}</td></tr>`).join("")}
+      <td>${r.estimated_tokens}</td><td>$${Number(r.estimated_cost_usd).toFixed(4)}</td>
+      <td>${r.trace_id ? esc(r.trace_id.slice(0, 12)) + "…" : "—"}</td></tr>`).join("")}
     </tbody></table>` : "";
 }
 
@@ -140,7 +151,7 @@ function renderReport(a) {
       <p><strong>Strengths:</strong> ${esc(a.strengths.join(", ") || "—")}<br>
          <strong>Gaps / partial:</strong> ${esc(a.gaps.join(", ") || "—")}</p>
       ${a.run ? `<p class="small">Engine: ${esc(a.run.engine)} (${esc(a.run.model)}) ·
-        ${a.run.duration_ms} ms · mean confidence ${(a.run.mean_confidence * 100).toFixed(0)}%</p>` : ""}
+        ${a.run.duration_ms} ms · mean confidence ${(a.run.mean_confidence * 100).toFixed(0)}%${a.trace_id ? ` · trace ${esc(a.trace_id.slice(0, 12))}…` : ""}</p>` : ""}
       <p><a class="btn" href="/api/analyses/${a.id}/report.md">Download report (Markdown)</a></p>
     </div>
     ${a.items.map((i) => `

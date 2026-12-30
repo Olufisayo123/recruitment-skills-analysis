@@ -4,6 +4,48 @@ All notable changes to Recruitment Skills Analysis are documented here.
 Versions follow [Semantic Versioning](https://semver.org/): MAJOR for
 breaking changes, MINOR for new features, PATCH for fixes.
 
+## [1.3.0] — 2026-12-30
+
+Tracing and alerting for AI runs (Week 1 observability):
+
+- Every analysis produces a trace of timed spans (`analysis.request`,
+  `engine.analyse`, `evidence.verify`, `persistence.write`) with quality
+  attributes: verdict counts, mean confidence, review rate,
+  quote-verification rate, unsupported claims, tokens and cost. Spans are
+  persisted, linked by `trace_id`, and emitted as one structured JSON log
+  line. Traces/logs/webhooks contain ids and metrics only, never document
+  text or candidate names.
+- Alert rules with environment-tunable thresholds: analysis errors,
+  unverified quotes and unsupported claims (critical); LLM fallback, slow
+  runs, low confidence, high cost and high review rate (warning). Alerts
+  are persisted, shown in the AI Monitor, returned with the analysis, and
+  optionally POSTed to `ALERT_WEBHOOK_URL`.
+- Failed analyses return 502 with a `trace_id`; the error trace and alert
+  are still recorded.
+- New endpoints: `GET /api/alerts`, `GET /api/traces/<trace_id>`; monitor
+  gains p95 duration, fallback count and alert counts. Existing databases
+  migrate automatically. See OBSERVABILITY.md.
+
+## [1.2.0] — 2026-12-30
+
+AI eval suite with a CI release gate:
+
+- 24 synthetic, labelled job-description/CV pairs (82 requirements) in
+  `evals/dataset.json`, including prompt-injection and negated-experience
+  cases. No real candidate data.
+- `scripts/run_evals.py` scores verdict accuracy, macro F1, gap
+  precision/recall, requirement coverage, extra predictions, verbatim-quote
+  verification, unsupported claims, human-review rate, latency and estimated
+  cost, for the local engine or a configured LLM. Missed pass marks exit
+  non-zero.
+- GitHub Actions runs unit tests plus the evals on every push and pull
+  request and uploads the eval report.
+- First eval run failed on gap recall (66.7% vs an 80% pass mark) and
+  exposed three defects, all fixed with regression tests: prompt injection
+  in a CV counted as evidence, negated experience counted as a partial
+  match, and "managed a team" was not recognised as leadership evidence.
+- See EVALS.md for metrics, pass marks, results and limitations.
+
 ## [1.1.0] — 2026-12-29
 
 Save and analysis feedback, so the app always shows what it is doing:

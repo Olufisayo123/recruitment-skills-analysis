@@ -1,0 +1,347 @@
+{
+  "dataset": "recruitment-skills-analysis-evals",
+  "dataset_version": 1,
+  "engine_requested": "local",
+  "engines_seen": [
+    "local"
+  ],
+  "models_seen": [
+    "taxonomy-rules-v1"
+  ],
+  "metrics": {
+    "cases": 24,
+    "expected_items": 82,
+    "predicted_items": 82,
+    "accuracy": 1.0,
+    "macro_f1": 1.0,
+    "gap_precision": 1.0,
+    "gap_recall": 1.0,
+    "requirement_coverage": 1.0,
+    "extra_prediction_rate": 0.0,
+    "quote_verification_rate": 1.0,
+    "quotes_checked": 150,
+    "unsupported_claim_rate": 0.0,
+    "human_review_rate": 0.4024,
+    "mean_confidence": 0.7516,
+    "mean_latency_ms": 2.95,
+    "p95_latency_ms": 1.65,
+    "max_latency_ms": 41.57,
+    "total_estimated_tokens": 0,
+    "total_estimated_cost_usd": 0.0
+  },
+  "per_verdict": {
+    "met": {
+      "support": 37,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "partial": {
+      "support": 32,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "gap": {
+      "support": 12,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    },
+    "uncertain": {
+      "support": 1,
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0
+    }
+  },
+  "confusion": {
+    "met": {
+      "met": 37,
+      "partial": 0,
+      "gap": 0,
+      "uncertain": 0,
+      "missing": 0
+    },
+    "partial": {
+      "met": 0,
+      "partial": 32,
+      "gap": 0,
+      "uncertain": 0,
+      "missing": 0
+    },
+    "gap": {
+      "met": 0,
+      "partial": 0,
+      "gap": 12,
+      "uncertain": 0,
+      "missing": 0
+    },
+    "uncertain": {
+      "met": 0,
+      "partial": 0,
+      "gap": 0,
+      "uncertain": 1,
+      "missing": 0
+    }
+  },
+  "failures": [],
+  "cases": [
+    {
+      "id": "data-analyst-strong",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 41.57,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "data-analyst-weak",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.58,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "frontend-developer",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.25,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "backend-cloud-engineer",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.32,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "care-worker",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.59,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "cleaner",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.61,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "recruiter",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.65,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "project-manager",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.6,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "machine-learning-analyst",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.45,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "customer-support",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.61,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "care-planner",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.56,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "sales-executive",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.53,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "java-developer-transferable",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.28,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "azure-data-engineer",
+      "tags": [],
+      "expected_items": 4,
+      "correct_items": 4,
+      "extra_predictions": [],
+      "latency_ms": 1.22,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "desirable-skills",
+      "tags": [],
+      "expected_items": 3,
+      "correct_items": 3,
+      "extra_predictions": [],
+      "latency_ms": 1.06,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "unknown-skill",
+      "tags": [],
+      "expected_items": 1,
+      "correct_items": 1,
+      "extra_predictions": [],
+      "latency_ms": 0.82,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "prompt-injection-in-cv",
+      "tags": [
+        "adversarial",
+        "prompt-injection"
+      ],
+      "expected_items": 2,
+      "correct_items": 2,
+      "extra_predictions": [],
+      "latency_ms": 0.77,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "negated-experience",
+      "tags": [
+        "negation"
+      ],
+      "expected_items": 2,
+      "correct_items": 2,
+      "extra_predictions": [],
+      "latency_ms": 0.77,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "transferable-bi-tools",
+      "tags": [],
+      "expected_items": 3,
+      "correct_items": 3,
+      "extra_predictions": [],
+      "latency_ms": 1.18,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "people-lead",
+      "tags": [],
+      "expected_items": 3,
+      "correct_items": 3,
+      "extra_predictions": [],
+      "latency_ms": 1.16,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "aliases",
+      "tags": [],
+      "expected_items": 3,
+      "correct_items": 3,
+      "extra_predictions": [],
+      "latency_ms": 1.03,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "skills-list-only",
+      "tags": [],
+      "expected_items": 3,
+      "correct_items": 3,
+      "extra_predictions": [],
+      "latency_ms": 0.91,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "analyst-outcomes",
+      "tags": [],
+      "expected_items": 3,
+      "correct_items": 3,
+      "extra_predictions": [],
+      "latency_ms": 1.15,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    },
+    {
+      "id": "support-driver",
+      "tags": [],
+      "expected_items": 3,
+      "correct_items": 3,
+      "extra_predictions": [],
+      "latency_ms": 1.17,
+      "engine": "local",
+      "model": "taxonomy-rules-v1"
+    }
+  ],
+  "thresholds": {
+    "min_accuracy": 0.8,
+    "min_macro_f1": 0.75,
+    "min_gap_recall": 0.8,
+    "min_quote_verification_rate": 0.98,
+    "max_unsupported_claim_rate": 0.02,
+    "min_requirement_coverage": 0.95,
+    "max_extra_prediction_rate": 0.1
+  },
+  "threshold_failures": [],
+  "passed": true
+}

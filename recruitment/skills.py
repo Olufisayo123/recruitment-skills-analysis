@@ -57,7 +57,7 @@ SKILLS: dict[str, tuple[str, list[str], list[str]]] = {
     # General professional
     "Communication": ("Professional", ["communication", "communicating", "written communication", "verbal communication"], ["Stakeholder Management"]),
     "Teamwork": ("Professional", ["teamwork", "team player", "working in a team", "collaboration"], ["Communication"]),
-    "Leadership": ("Professional", ["leadership", "leading a team", "team leader", "line management", "managing a team"], ["Coaching", "Project Management"]),
+    "Leadership": ("Professional", ["leadership", "leading a team", "team leader", "line management", "managing a team", "managed a team", "managing teams", "team management"], ["Coaching", "Project Management"]),
     "Project Management": ("Professional", ["project management", "managing projects", "project delivery", "prince2", "agile", "scrum"], ["Leadership", "Stakeholder Management"]),
     "Customer Service": ("Professional", ["customer service", "customer support", "dealing with customers"], ["Communication"]),
     "Problem Solving": ("Professional", ["problem solving", "problem-solving", "troubleshooting"], ["Data Analysis"]),
@@ -89,10 +89,37 @@ def _alias_pattern(alias: str) -> re.Pattern:
     return re.compile(r"(?<![A-Za-z0-9])" + re.escape(alias) + r"(?![A-Za-z0-9])", re.IGNORECASE)
 
 
+# Sentences that mention a skill without evidencing it: instructions aimed at
+# the analyst/model (prompt injection) and explicit negations. The eval suite
+# contains labelled cases for both; treating either as evidence inflates
+# verdicts, which is exactly the failure those cases guard against.
+_NON_EVIDENCE_PATTERNS = [
+    re.compile(pattern, re.IGNORECASE) for pattern in (
+        r"\bignore\b.{0,60}\b(requirements?|instructions?|job description|cv)\b",
+        r"\bdisregard\b.{0,60}\b(requirements?|instructions?)\b",
+        r"\bmark\b.{0,60}\bas (met|a match|qualified)\b",
+        r"\boverride\b.{0,40}\b(verdict|score|requirements?)\b",
+        r"\bsystem prompt\b",
+        r"\bno (experience|knowledge|skills?|background)\b",
+        r"\bnot (used|worked with|experienced|familiar|required)\b",
+        r"\bnever (used|worked with)\b",
+        r"\bwithout (experience|knowledge)\b",
+        r"\bno\b.{0,30}\bexperience\b",
+    )
+]
+
+
+def is_non_evidence(sentence: str) -> bool:
+    """True if a sentence instructs the analyst or negates experience."""
+    return any(p.search(sentence) for p in _NON_EVIDENCE_PATTERNS)
+
+
 def find_sentence(text: str, aliases: list[str]) -> str | None:
-    """Return the first sentence in *text* mentioning any alias, verbatim."""
+    """Return the first evidence sentence mentioning any alias, verbatim."""
     patterns = [_alias_pattern(a) for a in aliases]
     for sentence in split_sentences(text):
+        if is_non_evidence(sentence):
+            continue
         if any(p.search(sentence) for p in patterns):
             return sentence
     return None
