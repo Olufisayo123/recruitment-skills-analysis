@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test-and-evals:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+      # Release gate: the build fails if verdict accuracy, gap recall,
+      # quote verification or unsupported-claim pass marks are missed.
+      # The local engine is deterministic and needs no API key or secrets.
+      - name: AI eval suite (local engine)
+        run: >
+          python scripts/run_evals.py --engine local
+          --output-json eval-report.json
+          --output-md eval-report.md
+
+      - name: Upload eval report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: |
+            eval-report.json
+            eval-report.md
+          if-no-files-found: ignore
