@@ -1,6 +1,6 @@
 # Recruitment Skills Analysis
 
-**Version 1.4.0** — see [CHANGELOG.md](CHANGELOG.md) for release notes.
+**Version 1.5.0** — see [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 A system that helps recruitment teams analyse job requirements and candidate
 skills — built for talent-assessment workflows of the kind SHL specialises in:
@@ -38,6 +38,10 @@ evidence-based people decisions, with a human always making the final call.
   redaction in reports, protected-characteristic JD phrasing flagged for
   human review, and fairness invariance (name/pronoun swaps must not change
   verdicts) enforced in the eval gate.
+- **Deployable with guardrails** — optional Basic sign-in, security
+  headers, `/healthz`, a pre-deployment check, failure drills
+  (LLM fallback, rollback) and model-comparison tooling; reviewer
+  feedback is captured under each report.
 - **Ships behind an AI eval gate** — 24 labelled synthetic cases score verdict
   accuracy, gap recall, quote verification and unsupported claims in CI;
   a missed pass mark blocks the release. See [EVALS.md](EVALS.md).
@@ -134,7 +138,7 @@ Dockerfile  docker-compose.yml  DEPLOYMENT.md  deploy/  .env.example  requiremen
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/version` | App name and version (e.g. `1.4.0`) |
+| GET | `/api/version` | App name and version (e.g. `1.5.0`) |
 | POST | `/api/extract` | Upload `{filename, content_base64}` (PDF/DOCX/TXT/MD), returns extracted text |
 | GET / POST | `/api/roles` | List / add roles (job descriptions) |
 | DELETE | `/api/roles/:id` | Delete a role |

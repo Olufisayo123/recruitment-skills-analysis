@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import base64
 import binascii
+import hmac
 import json
 import os
 import time
@@ -56,13 +57,60 @@ def report_markdown(analysis: dict) -> str:
 
 class Handler(BaseHTTPRequestHandler):
     # -- helpers -----------------------------------------------------------
+    def send_security_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; img-src 'self' data:; "
+                         "style-src 'self' 'unsafe-inline'")
+
     def send_json(self, payload, status=200):
         body = json.dumps(payload).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(body)))
+        self.send_security_headers()
         self.end_headers()
         self.wfile.write(body)
+
+    def authorized(self) -> bool:
+        """Optional HTTP Basic auth for deployments.
+
+        Set APP_PASSWORD (and optionally APP_USERNAME, default "admin") to
+        require sign-in. Without it the app is open, which is only safe on
+        localhost or behind an authenticating reverse proxy / VPN.
+        /healthz stays public for load-balancer checks.
+        """
+        password = os.environ.get("APP_PASSWORD", "")
+        if not password:
+            return True
+        if urlparse(self.path).path == "/healthz":
+            return True
+        header = self.headers.get("Authorization", "")
+        if not header.startswith("Basic "):
+            return False
+        try:
+            decoded = base64.b64decode(header[6:], validate=True).decode()
+        except (binascii.Error, UnicodeDecodeError, ValueError):
+            return False
+        username, _, supplied = decoded.partition(":")
+        expected_user = os.environ.get("APP_USERNAME", "admin")
+        return (hmac.compare_digest(username, expected_user)
+                and hmac.compare_digest(supplied, password))
+
+    def require_auth(self) -> bool:
+        if self.authorized():
+            return True
+        body = json.dumps({"error": "authentication required"}).encode()
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="Recruitment Skills Analysis"')
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_security_headers()
+        self.end_headers()
+        self.wfile.write(body)
+        return False
 
     def read_json(self) -> dict:
         length = int(self.headers.get("Content-Length") or 0)
@@ -75,9 +123,20 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- routing -----------------------------------------------------------
     def do_GET(self):
+        if not self.require_auth():
+            return
         path = urlparse(self.path).path
         conn = db.connect()
         try:
+            if path == "/healthz":
+                conn.execute("SELECT 1")
+                return self.send_json({
+                    "status": "ok", "version": __version__,
+                    "database": "ok",
+                    "llm_configured": bool(os.environ.get("LLM_API_KEY")
+                                           or os.environ.get("OPENAI_API_KEY")),
+                    "auth_enabled": bool(os.environ.get("APP_PASSWORD")),
+                })
             if path == "/api/version":
                 return self.send_json({"name": "recruitment-skills-analysis",
                                        "version": __version__})
@@ -105,6 +164,9 @@ class Handler(BaseHTTPRequestHandler):
                 stats = db.monitor_stats(conn)
                 stats["alert_thresholds"] = alert_thresholds()
                 return self.send_json(stats)
+            if path == "/api/feedback":
+                return self.send_json(db.rows(conn.execute(
+                    "SELECT * FROM feedback ORDER BY id DESC LIMIT 100")))
             if path == "/api/alerts":
                 return self.send_json(db.rows(conn.execute(
                     "SELECT * FROM alerts ORDER BY id DESC LIMIT 100")))
@@ -137,6 +199,8 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
 
     def do_POST(self):
+        if not self.require_auth():
+            return
         path = urlparse(self.path).path
         conn = db.connect()
         try:
@@ -295,6 +359,28 @@ class Handler(BaseHTTPRequestHandler):
                 analysis["guardrails"] = guardrail_scan
                 return self.send_json(analysis, 201)
 
+            if path == "/api/feedback":
+                rating = body.get("rating")
+                if rating not in (1, 2, 3, 4, 5):
+                    return self.send_json(
+                        {"error": "rating must be an integer from 1 to 5"}, 400)
+                analysis_id = body.get("analysis_id")
+                if analysis_id is not None and not conn.execute(
+                        "SELECT 1 FROM analyses WHERE id = ?",
+                        (analysis_id,)).fetchone():
+                    return self.send_json({"error": "analysis_id must exist"}, 400)
+                cur = conn.execute(
+                    """INSERT INTO feedback (analysis_id, rating, usefulness,
+                       comment, reviewer_role, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?)""",
+                    (analysis_id, rating,
+                     str(body.get("usefulness", "")).strip()[:200] or None,
+                     str(body.get("comment", "")).strip()[:2000] or None,
+                     str(body.get("reviewer_role", "")).strip()[:100] or None,
+                     db.now()))
+                conn.commit()
+                return self.send_json({"id": cur.lastrowid, "saved": True}, 201)
+
             if path.startswith("/api/items/") and path.endswith("/review"):
                 item_id = int(path.removeprefix("/api/items/").removesuffix("/review"))
                 decision = body.get("decision")
@@ -319,6 +405,8 @@ class Handler(BaseHTTPRequestHandler):
             conn.close()
 
     def do_DELETE(self):
+        if not self.require_auth():
+            return
         path = urlparse(self.path).path
         conn = db.connect()
         try:
@@ -345,6 +433,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Type", CONTENT_TYPES.get(file_path.suffix, "application/octet-stream"))
         self.send_header("Content-Length", str(len(body)))
+        self.send_security_headers()
         self.end_headers()
         self.wfile.write(body)
 

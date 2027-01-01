@@ -4,11 +4,15 @@ This guide covers a small Linux server (the examples use Ubuntu 24.04, but any
 modern distribution works). A 1 CPU / 1 GB RAM instance is plenty for a
 recruitment team; the LLM analysis runs on the provider's side.
 
-> **Read this first — security.** The app has no built-in user accounts, and it
-> stores candidate CVs (personal data). Never expose it directly to the
-> internet. Every option below puts it behind a reverse proxy that provides
-> **HTTPS and a login**, and binds the app itself to `127.0.0.1` so only the
-> proxy can reach it. Alternatively, keep it on a private network/VPN only.
+> **Read this first — security.** The app stores candidate CVs (personal
+> data). It has optional built-in HTTP Basic sign-in (`APP_PASSWORD`, see
+> `.env.example`), but that is one shared password, not user accounts.
+> Never expose it directly to the internet: put it behind a reverse proxy
+> that provides **HTTPS** (and ideally its own login), bind the app itself
+> to `127.0.0.1` so only the proxy can reach it, or keep it on a private
+> network/VPN only. Before going live run
+> `python3 scripts/deploy_check.py` and `python3 scripts/drills.py`;
+> `GET /healthz` is a public health endpoint for load-balancer checks.
 
 ## Before you start
 

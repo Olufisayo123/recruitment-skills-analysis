@@ -89,6 +89,15 @@ CREATE TABLE IF NOT EXISTS alerts (
     created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_alerts_created ON alerts(created_at);
+CREATE TABLE IF NOT EXISTS feedback (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    analysis_id INTEGER REFERENCES analyses(id) ON DELETE CASCADE,
+    rating INTEGER NOT NULL,
+    usefulness TEXT,
+    comment TEXT,
+    reviewer_role TEXT,
+    created_at TEXT NOT NULL
+);
 """
 
 
@@ -161,6 +170,9 @@ def monitor_stats(conn: sqlite3.Connection) -> dict:
     fallback_runs = conn.execute(
         "SELECT COUNT(*) AS n FROM ai_runs WHERE engine = 'local-fallback'"
     ).fetchone()["n"]
+    feedback = conn.execute(
+        "SELECT COUNT(*) AS n, COALESCE(AVG(rating), 0) AS avg_rating FROM feedback"
+    ).fetchone()
     alert_counts = {r["severity"]: r["n"] for r in conn.execute(
         "SELECT severity, COUNT(*) AS n FROM alerts GROUP BY severity")}
     return {
@@ -173,6 +185,8 @@ def monitor_stats(conn: sqlite3.Connection) -> dict:
         "reviewer_agreement": (reviewed["confirmed"] / reviewed_count) if reviewed_count else None,
         "pending_review_items": pending,
         "alert_counts": alert_counts,
+        "feedback_count": feedback["n"],
+        "feedback_avg_rating": round(feedback["avg_rating"], 2) if feedback["n"] else None,
         "recent_alerts": rows(conn.execute(
             "SELECT * FROM alerts ORDER BY id DESC LIMIT 20")),
         "recent_runs": rows(conn.execute(

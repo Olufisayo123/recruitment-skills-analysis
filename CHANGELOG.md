@@ -4,6 +4,24 @@ All notable changes to Recruitment Skills Analysis are documented here.
 Versions follow [Semantic Versioning](https://semver.org/): MAJOR for
 breaking changes, MINOR for new features, PATCH for fixes.
 
+## [1.5.0] — 2027-01-01
+
+Deployment hardening, reviewer feedback and failure drills (Week 3):
+
+- Optional HTTP Basic sign-in (`APP_PASSWORD`/`APP_USERNAME`), security
+  headers on every response, and a public `GET /healthz` health endpoint.
+  `scripts/deploy_check.py` gates a deployment on bind address, auth,
+  database and engine configuration.
+- Reviewer feedback capture under each report (1–5 rating, role, comment)
+  with inline confirmation, stored and summarised in the AI Monitor;
+  `docs/REVIEWER_GUIDE.md` covers recruiting reviewers, a session script
+  and how feedback becomes eval cases before fixes.
+- `scripts/drills.py` exercises LLM-outage fallback with alerting,
+  backup/delete/restore rollback, and guardrail/trace hygiene against a
+  throwaway database. `scripts/compare_models.py` compares engines/models
+  on the labelled eval set and fails on pass-mark misses or accuracy /
+  gap-recall regressions before a model switch.
+
 ## [1.4.0] — 2027-01-01
 
 Responsible-AI guardrails and the agent working log (Week 2):

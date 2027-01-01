@@ -120,6 +120,8 @@ async function refresh() {
     ["Avg confidence", pct(monitor.avg_confidence)],
     ["Reviewer agreement (accuracy)", pct(monitor.reviewer_agreement)],
     ["Pending reviews", monitor.pending_review_items],
+    ["Reviewer feedback", monitor.feedback_count || 0],
+    ["Avg feedback rating", monitor.feedback_avg_rating ?? "—"],
     ["Est. tokens", monitor.total_tokens],
     ["Est. cost (USD)", `$${Number(monitor.total_cost_usd).toFixed(4)}`],
     ["Characters processed", monitor.total_input_chars],
@@ -164,7 +166,24 @@ function renderReport(a) {
         <p>${esc(i.explanation)}</p>
       </div>`).join("")}
     <div class="card"><h3>Suggested interview probes</h3>
-      <ul>${a.probes.map((p) => `<li>${esc(p)}</li>`).join("") || "<li>None.</li>"}</ul></div>`;
+      <ul>${a.probes.map((p) => `<li>${esc(p)}</li>`).join("") || "<li>None.</li>"}</ul></div>
+    <div class="card"><h3>Reviewer feedback</h3>
+      <p class="small">Was this report useful and fair? Your rating helps
+      evaluate the system; it does not change the candidate's result.</p>
+      <label>Rating (1–5)
+        <select id="feedback-rating">
+          <option value="5">5 — very useful</option><option value="4">4</option>
+          <option value="3">3</option><option value="2">2</option>
+          <option value="1">1 — not useful</option>
+        </select></label>
+      <label>Your role (optional)
+        <input id="feedback-role" placeholder="e.g. recruiter, hiring manager"></label>
+      <label>Comment (optional)
+        <textarea id="feedback-comment" rows="3"
+          placeholder="What was accurate, missing or unfair?"></textarea></label>
+      <p class="row"><button class="btn" data-feedback="${a.id}">Send feedback</button>
+      <span class="form-status" id="feedback-status" role="status"></span></p>
+    </div>`;
 }
 
 /* Unsaved form text is kept as a local draft, so switching tabs or
@@ -251,6 +270,27 @@ $("#analyse-form").addEventListener("submit", async (e) => {
 document.addEventListener("click", async (e) => {
   const del = e.target.dataset.delete, report = e.target.dataset.report;
   const confirm = e.target.dataset.confirm, override = e.target.dataset.override;
+  const feedback = e.target.dataset.feedback;
+  if (feedback) {
+    const status = $("#feedback-status"), button = e.target;
+    button.disabled = true; button.textContent = "Sending\u2026";
+    status.textContent = ""; status.className = "form-status";
+    try {
+      await api("/api/feedback", { method: "POST", body: {
+        analysis_id: Number(feedback),
+        rating: Number($("#feedback-rating").value),
+        reviewer_role: $("#feedback-role").value,
+        comment: $("#feedback-comment").value,
+      } });
+      status.textContent = "Feedback saved \u2713 thank you.";
+      status.className = "form-status success";
+      button.textContent = "Feedback sent";
+    } catch (err) {
+      status.textContent = `Could not send: ${err.message}`;
+      status.className = "form-status error";
+      button.disabled = false; button.textContent = "Send feedback";
+    }
+  }
   if (del) { await api(`/api/${del}`, { method: "DELETE" }); refresh(); }
   if (report) { renderReport(await api(`/api/analyses/${report}`)); window.scrollTo({ top: 0, behavior: "smooth" }); }
   if (confirm) { await api(`/api/items/${confirm}/review`, { method: "POST", body: { decision: "confirm" } }); refresh(); }
