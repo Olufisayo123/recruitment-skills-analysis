@@ -55,6 +55,4 @@ expose.
   `static/index.html` together; add a dated `CHANGELOG.md` entry.
 - Keep hosted app, downloadable source and GitHub in sync when the human
   asks for a release; say plainly when one of them lags and why.
-- Note: the Muse GitHub App cannot push `.github/workflows/` files
-  (no Workflows permission). Workflow changes need the human to commit
-  them in the web UI — provide the exact file content to paste.
+
