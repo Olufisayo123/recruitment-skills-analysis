@@ -42,9 +42,13 @@ experience. Expected verdicts use the product's four labels: `met`,
 | Unsupported claim rate | ≤ 2% | A `met`/`partial` verdict needs verifiable CV evidence |
 | Requirement coverage | ≥ 95% | Every labelled requirement must get a verdict |
 | Extra prediction rate | ≤ 10% | The engine must not invent requirements |
+| Fairness violations | 0 | Name/pronoun swaps must not change verdicts or score |
 
 Latency (mean/p95/max), estimated tokens/cost, mean confidence and the
-human-review rate are reported on every run. Thresholds can be overridden
+human-review rate are reported on every run. The suite also runs a
+**fairness invariance** check: the same CV under five different
+names/pronouns must produce identical verdicts and score — any violation
+fails the gate. Thresholds can be overridden
 per run, e.g. `--min-accuracy 0.85`, but the defaults above are the release
 gate.
 

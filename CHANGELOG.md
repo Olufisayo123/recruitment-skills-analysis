@@ -4,6 +4,24 @@ All notable changes to Recruitment Skills Analysis are documented here.
 Versions follow [Semantic Versioning](https://semver.org/): MAJOR for
 breaking changes, MINOR for new features, PATCH for fixes.
 
+## [1.4.0] — 2027-01-01
+
+Responsible-AI guardrails and the agent working log (Week 2):
+
+- Guardrail scan on every analysis (`recruitment/guardrails.py`, traced as
+  `guardrails.scan`): prompt-injection sentences detected, counted and
+  alerted; personal data (email, phone, NI number, postcode) counted by
+  type and redacted from downloadable reports; job-description phrasing
+  tied to protected characteristics flagged for human review. Findings
+  carry types and counts only, never matched text.
+- Fairness invariance in the eval gate: the same CV under five
+  names/pronouns must produce identical verdicts and score; any violation
+  fails CI.
+- Published the agent working log in `docs/agent/`: specification with
+  acceptance criteria, agent instructions, human review checklist,
+  decision log and a rejected-output log recording real failures and the
+  checks that caught them.
+
 ## [1.3.0] — 2026-12-30
 
 Tracing and alerting for AI runs (Week 1 observability):

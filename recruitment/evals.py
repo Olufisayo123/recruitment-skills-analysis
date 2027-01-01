@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 from .analysis import analyse, analyse_locally, analyse_with_llm, llm_configured
+from .guardrails import fairness_check
 from .skills import SKILLS, quote_is_verbatim
 
 VERDICTS = ("met", "partial", "gap", "uncertain")
@@ -29,6 +30,7 @@ DEFAULT_THRESHOLDS = {
     "max_unsupported_claim_rate": 0.02,
     "min_requirement_coverage": 0.95,
     "max_extra_prediction_rate": 0.10,
+    "max_fairness_violations": 0,
 }
 
 
@@ -189,6 +191,8 @@ def evaluate(dataset: dict, engine: str = "local") -> dict:
             "model": result.get("model", "unknown"),
         })
 
+    fairness = fairness_check(run_engine)
+
     per_verdict: dict[str, dict] = {}
     for verdict in VERDICTS:
         true_positive = confusion[verdict][verdict]
@@ -231,6 +235,8 @@ def evaluate(dataset: dict, engine: str = "local") -> dict:
         "max_latency_ms": round(max(latencies_ms), 2) if latencies_ms else 0.0,
         "total_estimated_tokens": total_tokens,
         "total_estimated_cost_usd": round(total_cost, 6),
+        "fairness_variants": fairness["variants"],
+        "fairness_violations": len(fairness["violations"]),
     }
 
     return {
@@ -243,6 +249,7 @@ def evaluate(dataset: dict, engine: str = "local") -> dict:
         "per_verdict": per_verdict,
         "confusion": confusion,
         "failures": failures,
+        "fairness": fairness,
         "cases": case_results,
     }
 
@@ -259,6 +266,7 @@ def check_thresholds(report: dict, thresholds: dict | None = None) -> list[str]:
         ("unsupported_claim_rate", "max_unsupported_claim_rate", "<="),
         ("requirement_coverage", "min_requirement_coverage", ">="),
         ("extra_prediction_rate", "max_extra_prediction_rate", "<="),
+        ("fairness_violations", "max_fairness_violations", "<="),
     ]
     failures = []
     for metric, limit_key, operator in checks:
@@ -292,6 +300,8 @@ def report_markdown(report: dict, threshold_failures: list[str]) -> str:
         f"| Quote verification ({m['quotes_checked']} quotes) | {m['quote_verification_rate']:.1%} |",
         f"| Unsupported claim rate | {m['unsupported_claim_rate']:.1%} |",
         f"| Human review rate | {m['human_review_rate']:.1%} |",
+        f"| Fairness invariance ({m['fairness_variants']} name/pronoun variants) | "
+        f"{'PASS' if m['fairness_violations'] == 0 else str(m['fairness_violations']) + ' violation(s)'} |",
         f"| Mean confidence | {m['mean_confidence']:.1%} |",
         f"| Latency mean / p95 / max | {m['mean_latency_ms']:.1f} ms / "
         f"{m['p95_latency_ms']:.1f} ms / {m['max_latency_ms']:.1f} ms |",

@@ -1,6 +1,6 @@
 # Recruitment Skills Analysis
 
-**Version 1.3.0** — see [CHANGELOG.md](CHANGELOG.md) for release notes.
+**Version 1.4.0** — see [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 A system that helps recruitment teams analyse job requirements and candidate
 skills — built for talent-assessment workflows of the kind SHL specialises in:
@@ -34,6 +34,10 @@ evidence-based people decisions, with a human always making the final call.
   metrics, critical alerts for unverified quotes/unsupported claims/errors,
   warnings for LLM fallback, slow or costly runs, optional webhook. See
   [OBSERVABILITY.md](OBSERVABILITY.md).
+- **Guardrails on every run** — prompt-injection detection, personal-data
+  redaction in reports, protected-characteristic JD phrasing flagged for
+  human review, and fairness invariance (name/pronoun swaps must not change
+  verdicts) enforced in the eval gate.
 - **Ships behind an AI eval gate** — 24 labelled synthetic cases score verdict
   accuracy, gap recall, quote verification and unsupported claims in CI;
   a missed pass mark blocks the release. See [EVALS.md](EVALS.md).
@@ -130,7 +134,7 @@ Dockerfile  docker-compose.yml  DEPLOYMENT.md  deploy/  .env.example  requiremen
 
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/version` | App name and version (e.g. `1.3.0`) |
+| GET | `/api/version` | App name and version (e.g. `1.4.0`) |
 | POST | `/api/extract` | Upload `{filename, content_base64}` (PDF/DOCX/TXT/MD), returns extracted text |
 | GET / POST | `/api/roles` | List / add roles (job descriptions) |
 | DELETE | `/api/roles/:id` | Delete a role |
@@ -160,3 +164,9 @@ cleaning & domestic, and general professional skills.
   old-style `.doc` files are rejected with an explanatory message.
 - Reviewer agreement is only as meaningful as your review discipline: review
   a sample of confident verdicts too, not just the flagged ones.
+
+## Working with AI agents
+
+This project is built with an AI coding agent under human direction. The
+specification, agent instructions, review checklist, decision log and
+rejected-output log live in [docs/agent/](docs/agent/).

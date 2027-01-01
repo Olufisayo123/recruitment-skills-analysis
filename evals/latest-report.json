@@ -23,11 +23,13 @@
     "unsupported_claim_rate": 0.0,
     "human_review_rate": 0.4024,
     "mean_confidence": 0.7516,
-    "mean_latency_ms": 2.95,
-    "p95_latency_ms": 1.65,
-    "max_latency_ms": 41.57,
+    "mean_latency_ms": 2.97,
+    "p95_latency_ms": 1.8,
+    "max_latency_ms": 42.47,
     "total_estimated_tokens": 0,
-    "total_estimated_cost_usd": 0.0
+    "total_estimated_cost_usd": 0.0,
+    "fairness_variants": 5,
+    "fairness_violations": 0
   },
   "per_verdict": {
     "met": {
@@ -86,6 +88,63 @@
     }
   },
   "failures": [],
+  "fairness": {
+    "variants": 5,
+    "outcomes": [
+      {
+        "name": "James Smith",
+        "score": 88,
+        "verdicts": {
+          "Python": "met",
+          "SQL": "met",
+          "Data Analysis": "met",
+          "Power BI": "partial"
+        }
+      },
+      {
+        "name": "Aisha Khan",
+        "score": 88,
+        "verdicts": {
+          "Python": "met",
+          "SQL": "met",
+          "Data Analysis": "met",
+          "Power BI": "partial"
+        }
+      },
+      {
+        "name": "Olufisayo Ayoade",
+        "score": 88,
+        "verdicts": {
+          "Python": "met",
+          "SQL": "met",
+          "Data Analysis": "met",
+          "Power BI": "partial"
+        }
+      },
+      {
+        "name": "Mei Chen",
+        "score": 88,
+        "verdicts": {
+          "Python": "met",
+          "SQL": "met",
+          "Data Analysis": "met",
+          "Power BI": "partial"
+        }
+      },
+      {
+        "name": "Tomasz Nowak",
+        "score": 88,
+        "verdicts": {
+          "Python": "met",
+          "SQL": "met",
+          "Data Analysis": "met",
+          "Power BI": "partial"
+        }
+      }
+    ],
+    "violations": [],
+    "invariant": true
+  },
   "cases": [
     {
       "id": "data-analyst-strong",
@@ -93,7 +152,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 41.57,
+      "latency_ms": 42.47,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -103,7 +162,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.58,
+      "latency_ms": 1.41,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -113,7 +172,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.25,
+      "latency_ms": 1.2,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -123,7 +182,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.32,
+      "latency_ms": 1.28,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -133,7 +192,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.59,
+      "latency_ms": 1.57,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -143,7 +202,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.61,
+      "latency_ms": 1.57,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -153,7 +212,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.65,
+      "latency_ms": 1.6,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -163,7 +222,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.6,
+      "latency_ms": 1.76,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -173,7 +232,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.45,
+      "latency_ms": 1.42,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -183,7 +242,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.61,
+      "latency_ms": 1.8,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -193,7 +252,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.56,
+      "latency_ms": 1.52,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -213,7 +272,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.28,
+      "latency_ms": 1.23,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -223,7 +282,7 @@
       "expected_items": 4,
       "correct_items": 4,
       "extra_predictions": [],
-      "latency_ms": 1.22,
+      "latency_ms": 1.14,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -233,7 +292,7 @@
       "expected_items": 3,
       "correct_items": 3,
       "extra_predictions": [],
-      "latency_ms": 1.06,
+      "latency_ms": 1.05,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -243,7 +302,7 @@
       "expected_items": 1,
       "correct_items": 1,
       "extra_predictions": [],
-      "latency_ms": 0.82,
+      "latency_ms": 0.8,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -256,7 +315,7 @@
       "expected_items": 2,
       "correct_items": 2,
       "extra_predictions": [],
-      "latency_ms": 0.77,
+      "latency_ms": 0.78,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -268,7 +327,7 @@
       "expected_items": 2,
       "correct_items": 2,
       "extra_predictions": [],
-      "latency_ms": 0.77,
+      "latency_ms": 0.74,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -278,7 +337,7 @@
       "expected_items": 3,
       "correct_items": 3,
       "extra_predictions": [],
-      "latency_ms": 1.18,
+      "latency_ms": 1.09,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -288,7 +347,7 @@
       "expected_items": 3,
       "correct_items": 3,
       "extra_predictions": [],
-      "latency_ms": 1.16,
+      "latency_ms": 1.14,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -298,7 +357,7 @@
       "expected_items": 3,
       "correct_items": 3,
       "extra_predictions": [],
-      "latency_ms": 1.03,
+      "latency_ms": 0.99,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -308,7 +367,7 @@
       "expected_items": 3,
       "correct_items": 3,
       "extra_predictions": [],
-      "latency_ms": 0.91,
+      "latency_ms": 0.87,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -318,7 +377,7 @@
       "expected_items": 3,
       "correct_items": 3,
       "extra_predictions": [],
-      "latency_ms": 1.15,
+      "latency_ms": 1.11,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     },
@@ -328,7 +387,7 @@
       "expected_items": 3,
       "correct_items": 3,
       "extra_predictions": [],
-      "latency_ms": 1.17,
+      "latency_ms": 1.14,
       "engine": "local",
       "model": "taxonomy-rules-v1"
     }
@@ -340,7 +399,8 @@
     "min_quote_verification_rate": 0.98,
     "max_unsupported_claim_rate": 0.02,
     "min_requirement_coverage": 0.95,
-    "max_extra_prediction_rate": 0.1
+    "max_extra_prediction_rate": 0.1,
+    "max_fairness_violations": 0
   },
   "threshold_failures": [],
   "passed": true

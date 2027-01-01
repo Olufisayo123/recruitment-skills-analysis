@@ -15,8 +15,9 @@
 | Quote verification (150 quotes) | 100.0% |
 | Unsupported claim rate | 0.0% |
 | Human review rate | 40.2% |
+| Fairness invariance (5 name/pronoun variants) | PASS |
 | Mean confidence | 75.2% |
-| Latency mean / p95 / max | 3.0 ms / 1.6 ms / 41.6 ms |
+| Latency mean / p95 / max | 3.0 ms / 1.8 ms / 42.5 ms |
 | Estimated tokens / cost | 0 / $0.0000 |
 
 ## Per-verdict scores

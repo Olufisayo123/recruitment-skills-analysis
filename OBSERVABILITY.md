@@ -6,11 +6,12 @@ discovered by a user complaint.
 
 ## Traces
 
-Each `POST /api/analyses` creates a trace with four timed spans:
+Each `POST /api/analyses` creates a trace with five timed spans:
 
 | Span | Attributes |
 |---|---|
 | `analysis.request` | role/candidate/analysis ids, engine, score |
+| `guardrails.scan` | injection sentence count, protected-requirement flags, personal-data counts |
 | `engine.analyse` | engine, model, input/output characters, estimated tokens and cost |
 | `evidence.verify` | item count, verdict counts, mean confidence, review rate, quotes checked, quote-verification rate, unsupported claims |
 | `persistence.write` | — |
@@ -36,6 +37,8 @@ see `.env.example`):
 | `unverified_quotes` | critical | quote verification < 98% |
 | `unsupported_claims` | critical | any met/partial verdict without verifiable CV evidence |
 | `llm_fallback` | warning | LLM failed, local engine produced the report |
+| `prompt_injection_detected` | warning | instruction-like text in JD/CV, excluded from evidence |
+| `protected_requirement_phrasing` | warning | JD phrasing tied to protected characteristics |
 | `slow_run` | warning | duration > 90,000 ms |
 | `low_confidence` | warning | mean confidence < 60% |
 | `high_cost` | warning | estimated cost > $0.50 per run |

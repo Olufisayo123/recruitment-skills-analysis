@@ -144,9 +144,9 @@ class ServerObservabilityTests(unittest.TestCase):
         status, trace = self.call("GET", f"/api/traces/{analysis['trace_id']}")
         self.assertEqual(status, 200)
         self.assertEqual([s["name"] for s in trace["spans"]],
-                         ["analysis.request", "engine.analyse",
+                         ["analysis.request", "guardrails.scan", "engine.analyse",
                           "evidence.verify", "persistence.write"])
-        quality = trace["spans"][2]["attributes"]
+        quality = trace["spans"][3]["attributes"]
         self.assertEqual(quality["quote_verification_rate"], 1.0)
         self.assertEqual(quality["unsupported_claims"], 0)
 

@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 from . import __version__, db
 from .analysis import analyse, score_items, summarise
 from .documents import ExtractionError, extract_text
+from .guardrails import guardrail_alerts, redact_pii, scan_documents
 from .observability import Tracer, alert_thresholds, error_alert, evaluate_alerts, send_webhook
 from .skills import quote_is_verbatim
 
@@ -38,10 +39,10 @@ def report_markdown(analysis: dict) -> str:
         verdict = item["reviewer_verdict"] or item["verdict"]
         lines += [
             f"### {item['skill']} — {verdict} (confidence {item['confidence']:.0%})",
-            f"- Requirement: {item['requirement']}",
-            f"- Job description evidence: “{item['jd_evidence']}”" if item["jd_evidence"] else "- Job description evidence: —",
-            f"- CV evidence: “{item['cv_evidence']}”" if item["cv_evidence"] else "- CV evidence: not mentioned in the CV",
-            f"- Explanation: {item['explanation']}",
+            f"- Requirement: {redact_pii(item['requirement'])}",
+            f"- Job description evidence: “{redact_pii(item['jd_evidence'])}”" if item["jd_evidence"] else "- Job description evidence: —",
+            f"- CV evidence: “{redact_pii(item['cv_evidence'])}”" if item["cv_evidence"] else "- CV evidence: not mentioned in the CV",
+            f"- Explanation: {redact_pii(item['explanation'])}",
         ]
         if item["needs_review"]:
             lines.append(f"- Human review: {item['review_status']}"
@@ -191,6 +192,16 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     with tracer.span("analysis.request",
                                      role_id=role["id"], candidate_id=candidate["id"]) as root:
+                        with tracer.span("guardrails.scan") as guardrail_span:
+                            guardrail_scan = scan_documents(
+                                role["description"], candidate["cv_text"])
+                            guardrail_span.set(
+                                injection_sentences=guardrail_scan["injection_sentences"],
+                                protected_requirement_flags=sorted(
+                                    guardrail_scan["protected_requirement_flags"]),
+                                pii_in_cv=sum(guardrail_scan["pii_in_cv"].values()),
+                                pii_in_job_description=sum(
+                                    guardrail_scan["pii_in_job_description"].values()))
                         with tracer.span("engine.analyse") as engine_span:
                             result = analyse(role["description"], candidate["cv_text"])
                             engine_span.set(engine=result["engine"], model=result["model"],
@@ -251,7 +262,7 @@ class Handler(BaseHTTPRequestHandler):
                         root.set(analysis_id=analysis_id, engine=result["engine"],
                                  score=score_items(items))
                     # Root span is finished; evaluate alerts on the full trace.
-                    alerts = evaluate_alerts({
+                    alerts = guardrail_alerts(guardrail_scan) + evaluate_alerts({
                         "duration_ms": tracer.root.duration_ms,
                         "mean_confidence": mean_confidence,
                         "estimated_cost_usd": result["estimated_cost_usd"],
@@ -281,6 +292,7 @@ class Handler(BaseHTTPRequestHandler):
                 analysis = db.get_analysis(conn, analysis_id)
                 analysis["trace_id"] = tracer.trace_id
                 analysis["alerts"] = alerts
+                analysis["guardrails"] = guardrail_scan
                 return self.send_json(analysis, 201)
 
             if path.startswith("/api/items/") and path.endswith("/review"):
